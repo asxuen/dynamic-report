@@ -1,0 +1,6 @@
+@DynamicReport_HostAddress = http://localhost:5064
+
+GET {{DynamicReport_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
