@@ -23,6 +23,11 @@ Content-Type: application/json
 
 ###
 
+GET {{DynamicReport_HostAddress}}/api/config/data-sources/sample_pg/schema
+Accept: application/json
+
+###
+
 POST {{DynamicReport_HostAddress}}/api/reports
 Content-Type: application/json
 
@@ -42,6 +47,28 @@ Content-Type: application/json
   "reportKey": "sample_sales",
   "datasetId": "ds_sales",
   "parameters": {},
+  "pageNumber": 1,
+  "pageSize": 20
+}
+
+###
+
+POST {{DynamicReport_HostAddress}}/api/ai/generate-dsl
+Content-Type: application/json
+
+{
+  "context": "Generate a sales performance report by department for last month with a bar chart."
+}
+
+###
+
+POST {{DynamicReport_HostAddress}}/api/ai/generate-report
+Content-Type: application/json
+
+{
+  "context": "生成上月各部门销售额对比报表，使用柱状图，按部门分组，字段包括部门名与销售额。",
+  "save": true,
+  "preview": true,
   "pageNumber": 1,
   "pageSize": 20
 }

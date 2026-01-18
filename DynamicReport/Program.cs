@@ -1,3 +1,4 @@
+using DynamicReport.Application.Ai;
 using DynamicReport.Application.Query;
 using DynamicReport.Infrastructure.Database;
 using DynamicReport.Infrastructure.Query;
@@ -11,6 +12,8 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+builder.Services.AddHttpClient();
+builder.Services.Configure<AiProxyOptions>(builder.Configuration.GetSection(AiProxyOptions.SectionName));
 builder.Services.AddConfigDatabase(builder.Configuration);
 builder.Services.AddScoped<IQueryExecutor, SqlSugarQueryExecutor>();
 

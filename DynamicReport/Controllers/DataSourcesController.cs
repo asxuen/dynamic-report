@@ -3,6 +3,7 @@ using DynamicReport.Application.Validation;
 using DynamicReport.Infrastructure.Database.Entities;
 using Microsoft.AspNetCore.Mvc;
 using SqlSugar;
+using DbType = SqlSugar.DbType;
 
 namespace DynamicReport.Controllers;
 
@@ -121,5 +122,85 @@ public sealed class DataSourcesController : ControllerBase
 
         var count = _db.Deleteable<ReportDataSource>().Where(x => x.DataSourceKey == key).ExecuteCommand();
         return count == 0 ? NotFound() : NoContent();
+    }
+
+    [HttpGet("{key}/schema")]
+    public ActionResult<DataSourceSchemaResponse> GetSchema(string key)
+    {
+        if (!ReportDslValidator.IsKey(key))
+        {
+            return BadRequest(new { message = "DataSourceKey format is invalid." });
+        }
+
+        var dataSource = _db.Queryable<ReportDataSource>()
+            .Where(x => x.DataSourceKey == key && x.Enabled)
+            .First();
+
+        if (dataSource is null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            var dbType = ResolveDbType(dataSource.ProviderType);
+            using var dataDb = new SqlSugarClient(new ConnectionConfig
+            {
+                ConnectionString = dataSource.ConnectionString,
+                DbType = dbType,
+                IsAutoCloseConnection = true
+            });
+
+            var response = new DataSourceSchemaResponse
+            {
+                DataSourceKey = dataSource.DataSourceKey
+            };
+
+            var tables = dataDb.DbMaintenance.GetTableInfoList();
+            foreach (var table in tables)
+            {
+                var tableSchema = new TableSchema
+                {
+                    Name = table.Name,
+                    Description = table.Description
+                };
+
+                var columns = dataDb.DbMaintenance.GetColumnInfosByTableName(table.Name, false);
+                foreach (var column in columns)
+                {
+                    tableSchema.Columns.Add(new ColumnSchema
+                    {
+                        Name = column.DbColumnName,
+                        DataType = column.DataType,
+                        IsNullable = column.IsNullable,
+                        IsPrimaryKey = column.IsPrimarykey
+                    });
+                }
+
+                response.Tables.Add(tableSchema);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Failed to load schema.", detail = ex.Message });
+        }
+    }
+
+    private static DbType ResolveDbType(string providerType)
+    {
+        if (string.IsNullOrWhiteSpace(providerType))
+        {
+            return DbType.PostgreSQL;
+        }
+
+        return providerType.Trim().ToLowerInvariant() switch
+        {
+            "postgres" or "pgsql" or "postgresql" => DbType.PostgreSQL,
+            "mysql" => DbType.MySql,
+            "sqlserver" or "mssql" => DbType.SqlServer,
+            _ => throw new InvalidOperationException($"Unsupported provider type '{providerType}'.")
+        };
     }
 }
