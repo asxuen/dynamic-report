@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-本文件为 Claude Code (claude.ai/code) 在此代码仓库中工作时提供指导。
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## 项目概述
 
 这是一个具有 AI 能力的全栈低代码报表生成系统。项目包含：
-- **前端**: Vue 3 + TypeScript + Vite + shadcn-vue (管理界面)
+- **前端**: React 19 + TypeScript + Vite (Google AI Studio 生成)
 - **后端**: .NET 10 Web API，支持 OpenAPI
 
 ## Architecture
@@ -23,22 +23,28 @@
 - 返回 `DataTable` 以处理动态列
 - API 端点位于 `/api/report/`
 
-### 前端架构 (Vue 3)
+### 前端架构 (React)
 位于 `admin/` 目录：
-- 使用 **shadcn-vue** 组件库，配合 Tailwind CSS
-- 实现三个主要模块：
-  - **Core**: TypeScript 类型定义和 DSL 状态的 Pinia 存储
-  - **Renderer**: 基于 DSL 的动态组件渲染
-  - **Designer**: 拖拽式报表配置界面
-- 集成 AI 实现自然语言到 DSL 的生成
+- 使用 **React 19** + **Tailwind CSS** (CDN 模式)
+- 实现模块：
+  - **types/**: TypeScript 类型定义和 DSL 接口
+  - **components/renderer/**: 基于 DSL 的动态组件渲染
+    - `ReportRenderer.tsx`: 主渲染器
+    - `DynamicWidget.tsx`: 组件工厂
+  - **services/**: API 客户端服务
+  - **pages/**: 页面组件
+- 集成 AI 实现自然语言到 DSL 的生成 (需配置 `GEMINI_API_KEY`)
 
 ## 开发命令
 
-### 前端 (Vue 3 - admin/)
+### 前端 (React - admin/)
 ```bash
 cd admin
 
-# 开发服务器
+# 安装依赖
+npm install
+
+# 开发服务器 (Vite)
 npm run dev
 
 # 生产环境构建
@@ -47,22 +53,46 @@ npm run build
 # 预览生产构建
 npm run preview
 
-# 类型检查
-npx vue-tsc --noEmit
+# TypeScript 类型检查
+npx tsc --noEmit
 ```
 
 ### 后端 (.NET 10 - DynamicReport/)
 ```bash
 cd DynamicReport
 
-# 运行开发服务器
+# 恢复依赖
+dotnet restore
+
+# 运行开发服务器 (默认端口 5064)
 dotnet run
+
+# 带热重载运行
+dotnet watch run
 
 # 生产环境构建
 dotnet build
+```
 
-# 运行测试（添加后）
-dotnet test
+### 验证和测试
+```bash
+# 验证报表 API (需要后端运行中)
+./DynamicReport/scripts/verify-report.sh [BASE_URL]
+# 默认: http://localhost:5064
+
+# 该脚本会:
+# - 创建示例数据源 (PostgreSQL)
+# - 创建示例报表定义
+# - 执行报表查询验证完整流程
+```
+
+### 全栈开发
+```bash
+# 终端 1 - 启动后端
+cd DynamicReport && dotnet run
+
+# 终端 2 - 启动前端
+cd admin && npm run dev
 ```
 
 ## 关键技术细节
@@ -88,12 +118,79 @@ JSON DSL 定义了：
 
 根据项目要求，重点关注：
 1. **第一阶段**: 后端核心 - DSL 类型定义和 SqlSugar 执行器
-2. **第二阶段**: 前端核心 - Vue 组件和状态管理
-3. **第三阶段**: AI 集成 - 用于演示的 Mock AI 服务
+2. **第二阶段**: 前端核心 - React 组件和渲染器
+3. **第三阶段**: AI 集成 - 自然语言生成 DSL
 
-## 重要文件
+## 项目结构
 
+### 后端关键目录
+- `DynamicReport/Domain/Dsl/`: DSL 类型定义 (ReportDsl.cs)
+- `DynamicReport/Infrastructure/`:
+  - `Query/SqlSugarQueryExecutor.cs`: 动态查询执行器
+  - `Database/Entities/`: 数据库实体 (ReportDefinition, ReportDataSource, etc.)
+- `DynamicReport/Application/`: 应用服务层
+  - `Ai/`: AI 服务
+  - `Query/`: 查询服务
+  - `Validation/`: 验证服务
+- `DynamicReport/Controllers/`: API 控制器
+  - `ReportController.cs`: 报表执行 API
+  - `ReportsController.cs`: 报表定义 CRUD
+  - `DataSourcesController.cs`: 数据源管理
+  - `AiController.cs`: AI 功能
+
+### 前端关键目录
+- `admin/components/renderer/`: 动态渲染组件
+- `admin/types/`: TypeScript 类型定义
+- `admin/services/`: API 客户端
+- `admin/pages/`: 页面组件
+
+### 重要文件
 - `docs/需求.md`: 包含技术规范的综合项目设计文档
 - `DynamicReport/Program.cs`: 后端主要入口点
-- `admin/src/App.vue`: 前端主要组件
-- `admin/src/components/ui/`: shadcn-vue 组件库
+- `DynamicReport/appsettings.json`: 配置文件
+- `admin/App.tsx`: 前端主要组件
+- `admin/.env.local`: 前端环境变量 (需配置 GEMINI_API_KEY)
+
+## 代码规范
+
+### 全局约定
+- **所有枚举成员从 1 开始** (不是 0)
+
+### 后端 (.NET)
+- 启用可空引用类型 (`Nullable: enable`)
+- 使用 PascalCase 命名类、方法、属性
+- 使用 camelCase 命名局部变量和参数
+- 使用 SqlSugar 参数化查询防止 SQL 注入
+- 返回 `DataTable` 处理动态列
+
+### 前端 (TypeScript)
+- 严格类型检查
+- 为所有 DSL 结构定义接口
+- 函数式组件 + Hooks
+- PascalCase 命名组件和类型
+- camelCase 命名函数和变量
+
+## API 端点
+
+### 核心端点
+- `POST /api/report/execute`: 执行报表查询
+- `GET/POST/PUT/DELETE /api/reports`: 报表定义 CRUD
+- `GET/POST/PUT/DELETE /api/config/data-sources`: 数据源管理
+- `POST /api/ai/*`: AI 相关功能
+
+### 响应规范
+- 成功创建: 201
+- 成功查询: 200
+- 资源冲突: 409
+- 未找到: 404
+
+## 环境配置
+
+### 后端
+- 配置数据库连接: `DynamicReport/appsettings.Development.json`
+- 默认端口: 5064
+- 数据库支持: PostgreSQL (可扩展其他数据库)
+
+### 前端
+- 在 `admin/.env.local` 设置 `GEMINI_API_KEY`
+- Vite 开发服务器默认端口: 5173
