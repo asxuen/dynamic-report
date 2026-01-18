@@ -1,10 +1,17 @@
+using DynamicReport.Infrastructure.Database;
+
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddConfigDatabase(builder.Configuration);
 
 var app = builder.Build();
+
+app.MigrateConfigDatabase();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
