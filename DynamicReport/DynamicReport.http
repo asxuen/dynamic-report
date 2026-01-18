@@ -4,3 +4,44 @@ GET {{DynamicReport_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+GET {{DynamicReport_HostAddress}}/api/config/data-sources
+Accept: application/json
+
+###
+
+POST {{DynamicReport_HostAddress}}/api/config/data-sources
+Content-Type: application/json
+
+{
+  "dataSourceKey": "sample_pg",
+  "providerType": "postgres",
+  "connectionString": "Host=localhost;Port=5432;Database=sample_db;Username=postgres;Password=CHANGE_ME",
+  "displayName": "Sample PostgreSQL",
+  "enabled": false
+}
+
+###
+
+POST {{DynamicReport_HostAddress}}/api/reports
+Content-Type: application/json
+
+{
+  "reportKey": "sample_sales",
+  "title": "Sample Sales",
+  "dslJson": "{\"reportId\":\"sample_sales\",\"title\":\"Sample Sales\",\"globalParams\":[],\"datasets\":[{\"id\":\"ds_sales\",\"dataSourceKey\":\"sample_pg\",\"mainTable\":{\"name\":\"orders\",\"alias\":\"o\"},\"joins\":[],\"queryLogic\":{\"filters\":[],\"groupBy\":[],\"orderBy\":[]},\"fields\":[{\"source\":\"o.id\",\"alias\":\"id\",\"dataType\":\"int\"},{\"source\":\"o.amount\",\"alias\":\"amount\",\"dataType\":\"decimal\"}]}],\"components\":[]}",
+  "version": 1
+}
+
+###
+
+POST {{DynamicReport_HostAddress}}/api/report/execute
+Content-Type: application/json
+
+{
+  "reportKey": "sample_sales",
+  "datasetId": "ds_sales",
+  "parameters": {},
+  "pageNumber": 1,
+  "pageSize": 20
+}

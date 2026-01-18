@@ -7,6 +7,7 @@ namespace DynamicReport.Infrastructure.Database;
 public sealed class ConfigDatabaseOptions
 {
     public bool AutoMigrate { get; set; } = true;
+    public bool SeedSampleData { get; set; } = false;
 }
 
 public static class ConfigDatabaseExtensions
@@ -53,6 +54,66 @@ public static class ConfigDatabaseExtensions
             typeof(ReportDataSource),
             typeof(ReportDefinition),
             typeof(ReportParamTemplate));
+    }
+
+    public static void SeedConfigDatabase(this IApplicationBuilder app)
+    {
+        using var scope = app.ApplicationServices.CreateScope();
+        var options = scope.ServiceProvider.GetRequiredService<ConfigDatabaseOptions>();
+        if (!options.SeedSampleData)
+        {
+            return;
+        }
+
+        var db = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
+        var sampleDataSourceKey = "sample_pg";
+        if (!db.Queryable<ReportDataSource>().Any(x => x.DataSourceKey == sampleDataSourceKey))
+        {
+            db.Insertable(new ReportDataSource
+            {
+                Id = Guid.NewGuid(),
+                DataSourceKey = sampleDataSourceKey,
+                ProviderType = "postgres",
+                ConnectionString = "Host=localhost;Port=5432;Database=sample_db;Username=postgres;Password=CHANGE_ME",
+                DisplayName = "Sample PostgreSQL",
+                Enabled = false,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            }).ExecuteCommand();
+        }
+
+        var sampleReportKey = "sample_sales";
+        if (!db.Queryable<ReportDefinition>().Any(x => x.ReportKey == sampleReportKey))
+        {
+            db.Insertable(new ReportDefinition
+            {
+                Id = Guid.NewGuid(),
+                ReportKey = sampleReportKey,
+                Title = "Sample Sales",
+                Version = 1,
+                DslJson = """
+                {
+                  "reportId": "sample_sales",
+                  "title": "Sample Sales",
+                  "globalParams": [],
+                  "datasets": [
+                    {
+                      "id": "ds_sales",
+                      "dataSourceKey": "sample_pg",
+                      "mainTable": { "name": "orders", "alias": "o" },
+                      "joins": [],
+                      "queryLogic": { "filters": [], "groupBy": [], "orderBy": [] },
+                      "fields": [
+                        { "source": "o.id", "alias": "id", "dataType": "int" },
+                        { "source": "o.amount", "alias": "amount", "dataType": "decimal" }
+                      ]
+                    }
+                  ],
+                  "components": []
+                }
+                """
+            }).ExecuteCommand();
+        }
     }
 
     private static void EnsureDatabaseExists(string connectionString)
